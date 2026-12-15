@@ -12,12 +12,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const closeButton    = document.querySelector('.close-button');
 
     // ── Constants ────────────────────────────────────────────────────────────
+    const { SIZE, LINE_W, NODE_R, OTHER_GAP, NODE_GAP, EDGE,
+            dist, segsCross, ptSegDist, segSegDist, obstacleDist, generate } = window.FlowGen;
     const DIFFICULTIES  = ['超易', '较易', '中等', '较难', '超难'];
-    const LINE_W        = 10;      // drawn line width (px)
-    const NODE_R        = 18;      // node radius (px)
-    const SNAP_R        = 30;      // snap-to-node radius (px)
-    const MIN_STEP      = 5;       // min px between recorded path points
-    const OTHER_GAP     = LINE_W + 2;  // min distance between different-color lines
+    const SNAP_R        = 30;      // snap-to-node radius
+    const MIN_STEP      = 5;       // min distance between recorded path points
 
     const PALETTE = [
         ['#ff4757', '#ff6b81'],
@@ -30,37 +29,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ['#fdcb6e', '#ffeaa7'],
     ];
 
-    // Puzzle node positions as fractions [x, y] of canvas size.
-    // Each entry in pairs is [[x1,y1],[x2,y2]].
-    // 3 variants per difficulty level.
-    const PUZZLES = {
-        1: [  // 3 pairs – easy
-            { pairs: [[[0.20,0.20],[0.80,0.80]], [[0.80,0.20],[0.20,0.80]], [[0.50,0.10],[0.50,0.90]]] },
-            { pairs: [[[0.15,0.50],[0.85,0.50]], [[0.50,0.15],[0.50,0.85]], [[0.25,0.20],[0.75,0.80]]] },
-            { pairs: [[[0.25,0.10],[0.75,0.90]], [[0.75,0.10],[0.25,0.90]], [[0.10,0.50],[0.90,0.50]]] },
-        ],
-        2: [  // 4 pairs
-            { pairs: [[[0.15,0.15],[0.85,0.85]], [[0.85,0.15],[0.15,0.85]], [[0.50,0.10],[0.50,0.90]], [[0.10,0.50],[0.90,0.50]]] },
-            { pairs: [[[0.20,0.10],[0.80,0.90]], [[0.80,0.10],[0.20,0.90]], [[0.10,0.35],[0.90,0.65]], [[0.10,0.65],[0.90,0.35]]] },
-            { pairs: [[[0.15,0.20],[0.85,0.80]], [[0.85,0.20],[0.15,0.80]], [[0.35,0.10],[0.65,0.90]], [[0.50,0.15],[0.50,0.85]]] },
-        ],
-        3: [  // 5 pairs
-            { pairs: [[[0.15,0.15],[0.85,0.85]], [[0.85,0.15],[0.15,0.85]], [[0.50,0.10],[0.50,0.90]], [[0.10,0.50],[0.90,0.50]], [[0.30,0.30],[0.70,0.70]]] },
-            { pairs: [[[0.10,0.20],[0.90,0.80]], [[0.90,0.20],[0.10,0.80]], [[0.50,0.10],[0.50,0.90]], [[0.25,0.50],[0.75,0.15]], [[0.25,0.85],[0.75,0.50]]] },
-            { pairs: [[[0.20,0.15],[0.80,0.85]], [[0.80,0.15],[0.20,0.85]], [[0.10,0.40],[0.90,0.60]], [[0.10,0.60],[0.90,0.40]], [[0.50,0.15],[0.50,0.85]]] },
-        ],
-        4: [  // 6 pairs
-            { pairs: [[[0.10,0.10],[0.90,0.90]], [[0.90,0.10],[0.10,0.90]], [[0.50,0.10],[0.50,0.90]], [[0.10,0.50],[0.90,0.50]], [[0.30,0.15],[0.70,0.85]], [[0.30,0.85],[0.70,0.15]]] },
-            { pairs: [[[0.15,0.15],[0.85,0.85]], [[0.85,0.15],[0.15,0.85]], [[0.50,0.08],[0.50,0.92]], [[0.08,0.50],[0.92,0.50]], [[0.25,0.25],[0.75,0.75]], [[0.30,0.50],[0.70,0.50]]] },
-            { pairs: [[[0.10,0.20],[0.90,0.80]], [[0.90,0.20],[0.10,0.80]], [[0.50,0.10],[0.50,0.90]], [[0.20,0.50],[0.80,0.50]], [[0.15,0.35],[0.85,0.65]], [[0.15,0.65],[0.85,0.35]]] },
-        ],
-        5: [  // 7 pairs
-            { pairs: [[[0.10,0.10],[0.90,0.90]], [[0.90,0.10],[0.10,0.90]], [[0.50,0.08],[0.50,0.92]], [[0.08,0.50],[0.92,0.50]], [[0.30,0.20],[0.70,0.80]], [[0.30,0.80],[0.70,0.20]], [[0.50,0.30],[0.50,0.70]]] },
-            { pairs: [[[0.12,0.12],[0.88,0.88]], [[0.88,0.12],[0.12,0.88]], [[0.50,0.08],[0.50,0.92]], [[0.08,0.50],[0.92,0.50]], [[0.25,0.30],[0.75,0.70]], [[0.75,0.30],[0.25,0.70]], [[0.50,0.25],[0.50,0.75]]] },
-            { pairs: [[[0.10,0.15],[0.90,0.85]], [[0.90,0.15],[0.10,0.85]], [[0.50,0.08],[0.50,0.92]], [[0.08,0.40],[0.92,0.60]], [[0.08,0.60],[0.92,0.40]], [[0.30,0.15],[0.70,0.85]], [[0.50,0.30],[0.50,0.70]]] },
-        ],
-    };
-
     // ── State ────────────────────────────────────────────────────────────────
     let nodes     = [];    // { id, colorIdx, fx, fy, x, y }
     let lines     = {};    // colorIdx → { points:[{x,y},...], complete:bool }
@@ -68,88 +36,44 @@ document.addEventListener('DOMContentLoaded', () => {
     let doneCount = 0;
     let totalPairs = 0;
     let strokeCount = 0;   // completed strokes (stat shown as 步数)
-    let canvasSize = 0;
-    let currentPuzzle = null;
-    let isGameActive = false;
+    let obstacles = [];
+    let isGameActive = true;
 
     // ── Canvas sizing ────────────────────────────────────────────────────────
+    // 游戏逻辑始终用 SIZE×SIZE 坐标，缩放窗口只改变显示大小，已画的线不会错位
     function resizeCanvas() {
-        canvasSize = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.50, 460);
-        canvas.width  = canvasSize;
-        canvas.height = canvasSize;
-        if (currentPuzzle) placeNodes();
+        const css = Math.min(window.innerWidth * 0.92, window.innerHeight * 0.55, 460);
+        const dpr = window.devicePixelRatio || 1;
+        canvas.style.width = canvas.style.height = css + 'px';
+        canvas.width = canvas.height = Math.round(css * dpr);
+        ctx.setTransform(canvas.width / SIZE, 0, 0, canvas.width / SIZE, 0, 0);
         drawBoard();
-    }
-
-    function placeNodes() {
-        nodes.forEach(n => {
-            n.x = n.fx * canvasSize;
-            n.y = n.fy * canvasSize;
-        });
     }
 
     // ── Game init ─────────────────────────────────────────────────────────────
     function initGame() {
-        const level = parseInt(diffSlider.value);
-        const pool  = PUZZLES[level];
-        currentPuzzle = pool[Math.floor(Math.random() * pool.length)];
-
+        const puzzle = generate(parseInt(diffSlider.value));
+        obstacles = puzzle.obstacles;
         nodes = [];
         lines = {};
+        dragging   = null;
         doneCount  = 0;
         strokeCount = 0;
-        totalPairs = currentPuzzle.pairs.length;
+        totalPairs = puzzle.pairs.length;
 
-        currentPuzzle.pairs.forEach((pair, cidx) => {
-            const [p1, p2] = pair;
-            nodes.push({ id: cidx * 2,     colorIdx: cidx, fx: p1[0], fy: p1[1], x: p1[0] * canvasSize, y: p1[1] * canvasSize });
-            nodes.push({ id: cidx * 2 + 1, colorIdx: cidx, fx: p2[0], fy: p2[1], x: p2[0] * canvasSize, y: p2[1] * canvasSize });
+        puzzle.pairs.forEach((pair, cidx) => {
+            pair.forEach((p, k) => nodes.push({ id: cidx * 2 + k, colorIdx: cidx, x: p.x, y: p.y }));
             lines[cidx] = { points: [], complete: false };
         });
-    }
-
-    // ── Geometry helpers ──────────────────────────────────────────────────────
-    function dist(a, b) {
-        return Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2);
-    }
-
-    function cross2D(o, a, b) {
-        return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-    }
-
-    // Strict crossing: ignores collinear / endpoint-touching cases
-    function segsCross(p1, p2, p3, p4) {
-        const d1 = cross2D(p3, p4, p1);
-        const d2 = cross2D(p3, p4, p2);
-        const d3 = cross2D(p1, p2, p3);
-        const d4 = cross2D(p1, p2, p4);
-        return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) &&
-               ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
-    }
-
-    function ptSegDistSq(p, a, b) {
-        const dx = b.x - a.x, dy = b.y - a.y;
-        const lenSq = dx * dx + dy * dy;
-        if (lenSq === 0) return (p.x - a.x) ** 2 + (p.y - a.y) ** 2;
-        const t  = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / lenSq));
-        const nx = a.x + t * dx, ny = a.y + t * dy;
-        return (p.x - nx) ** 2 + (p.y - ny) ** 2;
-    }
-
-    function segMinDist(p1, p2, p3, p4) {
-        if (segsCross(p1, p2, p3, p4)) return 0;
-        return Math.sqrt(Math.min(
-            ptSegDistSq(p1, p3, p4),
-            ptSegDistSq(p2, p3, p4),
-            ptSegDistSq(p3, p1, p2),
-            ptSegDistSq(p4, p1, p2),
-        ));
     }
 
     // ── Collision detection ───────────────────────────────────────────────────
     // Returns true if the segment newA→newB would cross or overlap an existing line.
     function wouldCollide(newA, newB) {
-        if (dist(newA, newB) < 2) return false;
+        // 障碍物、别色节点
+        if (obstacles.some(o => obstacleDist(o, newA, newB) < LINE_W / 2)) return true;
+        if (dragging && nodes.some(n => n.colorIdx !== dragging.colorIdx &&
+                                        ptSegDist(n, newA, newB) < NODE_GAP)) return true;
 
         for (const [cidxStr, line] of Object.entries(lines)) {
             const cidx = parseInt(cidxStr);
@@ -173,7 +97,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (segsCross(newA, newB, segA, segB)) return true;
                 } else {
                     // Other color: block crossing AND close approach (visual overlap)
-                    if (segMinDist(newA, newB, segA, segB) < OTHER_GAP) return true;
+                    if (segSegDist(newA, newB, segA, segB) < OTHER_GAP) return true;
                 }
             }
         }
@@ -182,17 +106,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ── Canvas coordinate helper ──────────────────────────────────────────────
     function toCanvas(clientX, clientY) {
-        const rect  = canvas.getBoundingClientRect();
-        const scaleX = canvas.width  / rect.width;
-        const scaleY = canvas.height / rect.height;
-        return { x: (clientX - rect.left) * scaleX, y: (clientY - rect.top) * scaleY };
+        const rect = canvas.getBoundingClientRect();
+        return { x: (clientX - rect.left) * SIZE / rect.width, y: (clientY - rect.top) * SIZE / rect.height };
     }
 
     function clampToCanvas(p) {
-        const margin = NODE_R;
         return {
-            x: Math.max(margin, Math.min(canvasSize - margin, p.x)),
-            y: Math.max(margin, Math.min(canvasSize - margin, p.y)),
+            x: Math.max(EDGE, Math.min(SIZE - EDGE, p.x)),
+            y: Math.max(EDGE, Math.min(SIZE - EDGE, p.y)),
         };
     }
 
@@ -237,7 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
         );
         if (destNode && dist(pos, destNode) < SNAP_R) {
             const snapPt = { x: destNode.x, y: destNode.y };
-            // Final segment collision check before snapping
+            // Final segment collision check before snapping; if blocked, keep drawing
             if (!wouldCollide(last, snapPt)) {
                 line.points.push(snapPt);
                 line.complete = true;
@@ -247,14 +168,20 @@ document.addEventListener('DOMContentLoaded', () => {
                 updateStats();
                 drawBoard();
                 checkWin();
+                return;
             }
-            return;
         }
 
-        // Normal extension: check for collision, canvas boundary already clamped
-        if (wouldCollide(last, pos)) return;  // blocked — don't extend
-
-        line.points.push(pos);
+        // 分小步前进，快速划动时线会停在障碍边缘，而不是整段丢掉
+        const steps = Math.ceil(dist(last, pos) / MIN_STEP);
+        let tip = last;
+        for (let i = 1; i <= steps; i++) {
+            const next = { x: last.x + (pos.x - last.x) * i / steps,
+                           y: last.y + (pos.y - last.y) * i / steps };
+            if (wouldCollide(tip, next)) break;   // blocked — don't extend
+            line.points.push(next);
+            tip = next;
+        }
         drawBoard();
     }
 
@@ -272,8 +199,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ── Drawing ───────────────────────────────────────────────────────────────
     function drawBoard() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, SIZE, SIZE);
         drawBg();
+        drawObstacles();
         drawAllLines();
         drawNodes();
     }
@@ -281,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function drawBg() {
         ctx.fillStyle = '#0d1b2a';
         ctx.beginPath();
-        rrect(0, 0, canvas.width, canvas.height, 12);
+        rrect(0, 0, SIZE, SIZE, 12);
         ctx.fill();
     }
 
@@ -292,6 +220,26 @@ document.addEventListener('DOMContentLoaded', () => {
         ctx.lineTo(x + r, y + h); ctx.arcTo(x,     y + h, x,     y + h - r, r);
         ctx.lineTo(x,     y + r); ctx.arcTo(x,     y,     x + r, y,         r);
         ctx.closePath();
+    }
+
+    function drawObstacles() {
+        ctx.save();
+        ctx.fillStyle   = '#46586e';
+        ctx.strokeStyle = '#8ea4bd';
+        ctx.lineWidth   = 2;
+        ctx.lineJoin    = 'round';
+        obstacles.forEach(o => {
+            ctx.beginPath();
+            if (o.type === 'circle') {
+                ctx.arc(o.cx, o.cy, o.r, 0, Math.PI * 2);
+            } else {
+                o.pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+                ctx.closePath();
+            }
+            ctx.fill();
+            ctx.stroke();
+        });
+        ctx.restore();
     }
 
     function drawAllLines() {
@@ -377,6 +325,7 @@ document.addEventListener('DOMContentLoaded', () => {
     canvas.addEventListener('touchstart', e => { e.preventDefault(); onStart(e.touches[0].clientX, e.touches[0].clientY); }, { passive: false });
     canvas.addEventListener('touchmove',  e => { e.preventDefault(); onMove(e.touches[0].clientX,  e.touches[0].clientY);  }, { passive: false });
     canvas.addEventListener('touchend',   e => { e.preventDefault(); onEnd(); }, { passive: false });
+    canvas.addEventListener('touchcancel', () => onEnd());
 
     diffSlider.addEventListener('input', e => {
         diffLabel.textContent = DIFFICULTIES[parseInt(e.target.value) - 1];
@@ -386,9 +335,8 @@ document.addEventListener('DOMContentLoaded', () => {
         isGameActive = true;
         messageDiv.textContent = '';
         messageDiv.className = '';
-        resizeCanvas();
         initGame();
-        drawBoard();
+        resizeCanvas();
         updateStats();
     });
 
@@ -399,8 +347,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // ── Boot ──────────────────────────────────────────────────────────────────
     diffLabel.textContent = DIFFICULTIES[0];
-    resizeCanvas();
     initGame();
-    drawBoard();
+    resizeCanvas();
     updateStats();
 });

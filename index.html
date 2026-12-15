@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Flow Tree</title>
     <link rel="stylesheet" href="style.css">
+    <script src="generator.js" defer></script>
     <script src="main.js" defer></script>
     <link rel="manifest" href="menifest.json">
     <script>
@@ -17,7 +18,7 @@
 </head>
 <body>
     <h1>Flow Tree</h1>
-    <div id="subtitle">自由画线，连接所有同色节点</div>
+    <div id="subtitle">绕开障碍，连接所有同色节点</div>
 
     <div id="game-container">
         <canvas id="game-canvas"></canvas>
@@ -31,7 +32,7 @@
         </div>
 
         <div id="buttons-row">
-            <button id="start-button">&#9654; 开始</button>
+            <button id="start-button">&#8635; 新一局</button>
             <button id="rules-button">&#63; 规则</button>
         </div>
     </div>
@@ -59,10 +60,14 @@
                 <li>拖到同色节点即可完成连接</li>
                 <li>线条可以任意弯曲，不限方向</li>
                 <li>线条不能穿出画框边界</li>
+                <li>线条必须绕开灰色障碍物</li>
+                <li>线条不能穿过其他颜色的节点</li>
                 <li>不同颜色的线条不能交叉或重叠</li>
                 <li>中途松手将清除未完成的线</li>
+                <li>每局节点和障碍都随机生成，保证有解</li>
             </ul>
         </div>
     </div>
+<script src="../home-btn.js"></script>
 </body>
 </html>

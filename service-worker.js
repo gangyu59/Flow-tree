@@ -1,10 +1,11 @@
 // Cache version — bump this string to force all clients to update
-const CACHE_NAME = 'flow-tree-v4';
+const CACHE_NAME = 'flow-tree-v5';
 
 const ASSETS = [
     './',
     './index.html',
     './style.css',
+    './generator.js',
     './main.js',
     './menifest.json',
     './service-worker.js',
